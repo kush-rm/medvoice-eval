@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedVoice Eval</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3250;
+      --accent: #4f8ef7;
+      --accent-dim: #2a4a8a;
+      --text: #e8eaf6;
+      --muted: #8892a4;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --radius: 10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: var(--accent); display: grid; place-items: center;
+      font-size: 18px;
+    }
+    .logo h1 { font-size: 20px; font-weight: 700; }
+    .logo p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .badge {
+      background: var(--accent-dim); color: var(--accent);
+      padding: 4px 10px; border-radius: 20px; font-size: 11px;
+      border: 1px solid var(--accent-dim); font-weight: 500;
+    }
+
+    /* Nav Tabs */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex; gap: 4px;
+    }
+    .tab-btn {
+      background: none; border: none; color: var(--muted);
+      padding: 12px 18px; cursor: pointer; font-size: 14px;
+      border-bottom: 2px solid transparent; transition: all 0.2s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Main */
+    main { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 14px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 16px;
+    }
+
+    /* Form elements */
+    select, input[type="file"] {
+      width: 100%; padding: 10px 14px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 14px;
+      outline: none; transition: border-color 0.2s;
+    }
+    select:focus { border-color: var(--accent); }
+
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+
+    .term-meta {
+      margin-top: 10px; padding: 10px 14px;
+      background: var(--surface2); border-radius: 8px;
+      font-size: 13px; color: var(--muted);
+      display: none;
+    }
+    .term-meta span { color: var(--text); }
+
+    /* Toggle */
+    .toggle-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .toggle-btn {
+      flex: 1; padding: 9px; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); cursor: pointer; font-size: 13px;
+      transition: all 0.2s; text-align: center;
+    }
+    .toggle-btn.active {
+      background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+    }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 8px;
+      padding: 32px; text-align: center; color: var(--muted);
+      cursor: pointer; transition: border-color 0.2s;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.drag-over { border-color: var(--accent); color: var(--text); }
+    .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .dropzone-icon { font-size: 28px; margin-bottom: 8px; }
+    .dropzone p { font-size: 13px; }
+    .dropzone small { font-size: 11px; color: var(--muted); margin-top: 4px; display: block; }
+
+    /* Record section */
+    #record-section { display: none; }
+    .record-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      padding: 10px 20px; border: none; border-radius: 8px;
+      cursor: pointer; font-size: 14px; font-weight: 500;
+      transition: opacity 0.2s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { opacity: 0.85; }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+    .waveform {
+      display: none; align-items: center; gap: 3px; height: 32px;
+    }
+    .waveform.active { display: flex; }
+    .bar {
+      width: 4px; background: var(--accent); border-radius: 2px;
+      animation: wave 0.8s ease-in-out infinite;
+    }
+    .bar:nth-child(1) { animation-delay: 0s; }
+    .bar:nth-child(2) { animation-delay: 0.1s; }
+    .bar:nth-child(3) { animation-delay: 0.2s; }
+    .bar:nth-child(4) { animation-delay: 0.3s; }
+    .bar:nth-child(5) { animation-delay: 0.4s; }
+    @keyframes wave {
+      0%, 100% { height: 6px; }
+      50% { height: 28px; }
+    }
+
+    audio { width: 100%; margin-top: 12px; border-radius: 8px; }
+
+    /* Eval button */
+    .eval-btn-wrap { margin-top: 20px; }
+    #eval-btn { width: 100%; padding: 13px; font-size: 15px; }
+
+    /* Result card */
+    #result-card { display: none; }
+    .result-header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .score-circle {
+      width: 90px; height: 90px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 700; border: 4px solid;
+      flex-shrink: 0;
+    }
+    .score-circle .score-num { font-size: 28px; line-height: 1; }
+    .score-circle .score-label { font-size: 10px; text-transform: uppercase; color: inherit; }
+    .score-green { border-color: var(--green); color: var(--green); }
+    .score-yellow { border-color: var(--yellow); color: var(--yellow); }
+    .score-red { border-color: var(--red); color: var(--red); }
+
+    .result-meta { flex: 1; }
+    .pass-badge {
+      display: inline-block; padding: 4px 12px; border-radius: 20px;
+      font-size: 13px; font-weight: 600; margin-bottom: 8px;
+    }
+    .pass-badge.pass { background: rgba(34,197,94,0.15); color: var(--green); }
+    .pass-badge.fail { background: rgba(239,68,68,0.15); color: var(--red); }
+
+    .confidence-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 10px;
+      font-size: 11px; background: var(--surface2); color: var(--muted);
+    }
+
+    .phoneme-list { margin-top: 12px; }
+    .phoneme-list h4 { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .phoneme-error {
+      display: inline-block; background: rgba(239,68,68,0.12);
+      color: #fca5a5; border-radius: 6px; padding: 3px 10px;
+      font-size: 12px; margin: 3px 3px 0 0;
+    }
+
+    .feedback-text { margin-top: 14px; font-size: 14px; color: var(--text); line-height: 1.6; }
+    .transcript-box {
+      margin-top: 14px; padding: 10px 14px;
+      background: var(--surface2); border-radius: 8px;
+      font-size: 13px; color: var(--muted);
+    }
+    .transcript-box strong { color: var(--text); }
+
+    /* Loading spinner */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase;
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid rgba(46,50,80,0.5); }
+    tr:hover td { background: var(--surface2); }
+    .check-cell input { accent-color: var(--accent); cursor: pointer; }
+
+    /* Stats cards */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+      text-align: center;
+    }
+    .stat-value { font-size: 32px; font-weight: 700; color: var(--accent); }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Hardest list */
+    .hardest-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .hardest-item:last-child { border-bottom: none; }
+    .rank { font-size: 12px; color: var(--muted); width: 24px; }
+    .hardest-name { flex: 1; font-size: 14px; }
+    .hardest-score {
+      font-size: 13px; font-weight: 600; padding: 2px 8px;
+      border-radius: 6px; background: var(--surface2);
+    }
+
+    /* Chart container */
+    .chart-wrap { position: relative; height: 220px; }
+
+    /* Notification */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 18px; font-size: 13px;
+      max-width: 320px; display: none; z-index: 1000;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } }
+    #toast.error { border-color: var(--red); color: #fca5a5; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      header { padding: 12px 16px; }
+      main { padding: 20px 12px; }
+      nav { padding: 0 12px; }
+      .tab-btn { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎙</div>
+    <div>
+      <h1>MedVoice Eval</h1>
+      <p>AI Pronunciation Scoring for Pharma Voice Agents</p>
+    </div>
+  </div>
+  <span class="badge">Built for Synthio Labs</span>
+</header>
+
+<nav>
+  <button class="tab-btn active" data-tab="single">Single Eval</button>
+  <button class="tab-btn" data-tab="batch">Batch Eval</button>
+  <button class="tab-btn" data-tab="history">History</button>
+  <button class="tab-btn" data-tab="stats">Stats</button>
+</nav>
+
+<main>
+
+  <!-- ===== SINGLE EVAL ===== -->
+  <div id="tab-single" class="tab-content active">
+
+    <div class="card">
+      <div class="card-title">Select Medical Term</div>
+      <label for="term-select">Reference Term</label>
+      <select id="term-select">
+        <option value="">— Choose a term —</option>
+      </select>
+      <div class="term-meta" id="term-meta">
+        Phonetic guide: <span id="meta-phonetic"></span> &nbsp;|&nbsp;
+        Category: <span id="meta-category"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Audio Input</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active" id="btn-upload-toggle">⬆ Upload File</button>
+        <button class="toggle-btn" id="btn-record-toggle">🎙 Record</button>
+      </div>
+
+      <!-- Upload section -->
+      <div id="upload-section">
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="audio-file" accept=".wav,.mp3,.m4a,audio/*" />
+          <div class="dropzone-icon">🎵</div>
+          <p>Drag & drop or click to upload</p>
+          <small>Accepts .wav, .mp3, .m4a — max 10 MB</small>
+        </div>
+        <div id="file-chosen" style="margin-top:10px;font-size:13px;color:var(--muted);display:none;"></div>
+      </div>
+
+      <!-- Record section -->
+      <div id="record-section">
+        <div class="record-controls">
+          <button class="btn btn-primary" id="btn-record-start">● Start Recording</button>
+          <button class="btn btn-danger" id="btn-record-stop" disabled>■ Stop</button>
+          <div class="waveform" id="waveform">
+            <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+            <div class="bar"></div><div class="bar"></div>
+          </div>
+        </div>
+        <audio id="playback" controls style="display:none;margin-top:12px;width:100%;"></audio>
+      </div>
+    </div>
+
+    <div class="eval-btn-wrap">
+      <button class="btn btn-primary" id="eval-btn" disabled>
+        Evaluate Pronunciation
+      </button>
+    </div>
+
+    <!-- Result card -->
+    <div class="card" id="result-card">
+      <div class="card-title">Evaluation Result</div>
+      <div class="result-header">
+        <div class="score-circle" id="score-circle">
+          <span class="score-num" id="score-num">--</span>
+          <span class="score-label">Score</span>
+        </div>
+        <div class="result-meta">
+          <div class="pass-badge" id="pass-badge">--</div>
+          <div style="margin-bottom:6px;font-size:14px;font-weight:600;" id="result-term-name"></div>
+          Confidence: <span class="confidence-pill" id="confidence-pill"></span>
+        </div>
+      </div>
+
+      <div class="phoneme-list" id="phoneme-list" style="display:none;">
+        <h4>Phoneme Errors Detected</h4>
+        <div id="phoneme-errors"></div>
+      </div>
+
+      <div class="feedback-text" id="feedback-text"></div>
+
+      <div class="transcript-box">
+        <strong>Transcript:</strong> <span id="transcript-text"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== BATCH EVAL ===== -->
+  <div id="tab-batch" class="tab-content">
+    <div class="card">
+      <div class="card-title">Batch Evaluation</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+        Select terms to include in the batch run. Batch eval requires audio files for each term.
+        In this demo, a simulated scoring run is performed without real audio.
+      </p>
+      <div style="display:flex;gap:10px;margin-bottom:16px;">
+        <button class="btn btn-secondary" id="select-all-btn">Select All</button>
+        <button class="btn btn-secondary" id="deselect-all-btn">Deselect All</button>
+        <button class="btn btn-primary" id="run-batch-btn" style="margin-left:auto;">
+          Run Demo Batch Eval
+        </button>
+      </div>
+      <div style="max-height:400px;overflow-y:auto;">
+        <table id="terms-table">
+          <thead>
+            <tr>
+              <th style="width:40px;"></th>
+              <th>Term</th>
+              <th>Category</th>
+              <th>Phonetic Guide</th>
+            </tr>
+          </thead>
+          <tbody id="terms-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="batch-results-card" style="display:none;">
+      <div class="card-title">Batch Results</div>
+      <div class="stats-grid" style="margin-bottom:20px;">
+        <div class="stat-card">
+          <div class="stat-value" id="batch-pass-rate">--</div>
+          <div class="stat-label">Pass Rate</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="batch-avg-score">--</div>
+          <div class="stat-label">Avg Score</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="batch-total">--</div>
+          <div class="stat-label">Terms Run</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Term</th>
+            <th>Score</th>
+            <th>Result</th>
+            <th>Top Error</th>
+          </tr>
+        </thead>
+        <tbody id="batch-results-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== HISTORY ===== -->
+  <div id="tab-history" class="tab-content">
+    <div class="card">
+      <div class="card-title">Evaluation History</div>
+      <div style="max-height:400px;overflow-y:auto;">
+        <table id="history-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Term</th>
+              <th>Score</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:24px;">No history yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Score Distribution</div>
+      <div class="chart-wrap">
+        <canvas id="score-chart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== STATS ===== -->
+  <div id="tab-stats" class="tab-content">
+    <div class="stats-grid" style="margin-bottom:24px;">
+      <div class="stat-card">
+        <div class="stat-value" id="stat-total">0</div>
+        <div class="stat-label">Total Evals</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-pass-rate">0%</div>
+        <div class="stat-label">Overall Pass Rate</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-avg-score">0</div>
+        <div class="stat-label">Avg Score</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-terms">0</div>
+        <div class="stat-label">Terms Evaluated</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Top 10 Hardest Terms</div>
+      <div id="hardest-list">
+        <p style="color:var(--muted);font-size:13px;">No data yet. Run some evals first.</p>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+/* ======= State ======= */
+let allTerms = [];
+let termsMap = {};
+let recordedBlob = null;
+let mediaRecorder = null;
+let recordChunks = [];
+let uploadedFile = null;
+let scoreChart = null;
+
+/* ======= Toast ======= */
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = isError ? 'error' : '';
+  el.style.display = 'block';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+
+/* ======= Tab switching ======= */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+
+    if (btn.dataset.tab === 'history') loadHistory();
+    if (btn.dataset.tab === 'stats') loadStats();
+    if (btn.dataset.tab === 'batch') populateBatchTable();
+  });
+});
+
+/* ======= Load Terms ======= */
+async function loadTerms() {
+  try {
+    const res = await fetch('/terms');
+    allTerms = await res.json();
+    termsMap = {};
+    allTerms.forEach(t => termsMap[t.id] = t);
+
+    const sel = document.getElementById('term-select');
+    allTerms.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name + ' — ' + t.category;
+      sel.appendChild(opt);
+    });
+  } catch (e) {
+    toast('Failed to load terms: ' + e.message, true);
+  }
+}
+
+/* ======= Term select ======= */
+document.getElementById('term-select').addEventListener('change', function() {
+  const term = termsMap[this.value];
+  const meta = document.getElementById('term-meta');
+  if (term) {
+    document.getElementById('meta-phonetic').textContent = term.phonetic_guide;
+    document.getElementById('meta-category').textContent = term.category;
+    meta.style.display = 'block';
+  } else {
+    meta.style.display = 'none';
+  }
+  checkEvalReady();
+});
+
+/* ======= Upload / Record toggle ======= */
+document.getElementById('btn-upload-toggle').addEventListener('click', () => {
+  document.getElementById('btn-upload-toggle').classList.add('active');
+  document.getElementById('btn-record-toggle').classList.remove('active');
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('record-section').style.display = 'none';
+  recordedBlob = null;
+  checkEvalReady();
+});
+
+document.getElementById('btn-record-toggle').addEventListener('click', () => {
+  document.getElementById('btn-record-toggle').classList.add('active');
+  document.getElementById('btn-upload-toggle').classList.remove('active');
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('record-section').style.display = 'block';
+  uploadedFile = null;
+  checkEvalReady();
+});
+
+/* ======= File upload ======= */
+const audioFile = document.getElementById('audio-file');
+const dropzone = document.getElementById('dropzone');
+const fileChosen = document.getElementById('file-chosen');
+
+audioFile.addEventListener('change', function() {
+  if (this.files[0]) handleFileSelected(this.files[0]);
+});
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFileSelected(f);
+});
+
+function handleFileSelected(file) {
+  if (file.size > 10 * 1024 * 1024) {
+    toast('File exceeds 10MB limit.', true);
+    return;
+  }
+  uploadedFile = file;
+  fileChosen.textContent = '✓ ' + file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+  fileChosen.style.display = 'block';
+  checkEvalReady();
+}
+
+/* ======= Recording ======= */
+document.getElementById('btn-record-start').addEventListener('click', async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recordChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => recordChunks.push(e.data);
+    mediaRecorder.onstop = () => {
+      recordedBlob = new Blob(recordChunks, { type: 'audio/webm' });
+      const url = URL.createObjectURL(recordedBlob);
+      const playback = document.getElementById('playback');
+      playback.src = url;
+      playback.style.display = 'block';
+      stream.getTracks().forEach(t => t.stop());
+      document.getElementById('waveform').classList.remove('active');
+      checkEvalReady();
+    };
+    mediaRecorder.start();
+    document.getElementById('btn-record-start').disabled = true;
+    document.getElementById('btn-record-stop').disabled = false;
+    document.getElementById('waveform').classList.add('active');
+  } catch (e) {
+    toast('Microphone access denied: ' + e.message, true);
+  }
+});
+
+document.getElementById('btn-record-stop').addEventListener('click', () => {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+    document.getElementById('btn-record-start').disabled = false;
+    document.getElementById('btn-record-stop').disabled = true;
+  }
+});
+
+/* ======= Eval ready check ======= */
+function checkEvalReady() {
+  const termId = document.getElementById('term-select').value;
+  const isUpload = document.getElementById('btn-upload-toggle').classList.contains('active');
+  const hasAudio = isUpload ? !!uploadedFile : !!recordedBlob;
+  document.getElementById('eval-btn').disabled = !(termId && hasAudio);
+}
+
+/* ======= Run Eval ======= */
+document.getElementById('eval-btn').addEventListener('click', async () => {
+  const termId = document.getElementById('term-select').value;
+  const isUpload = document.getElementById('btn-upload-toggle').classList.contains('active');
+
+  const btn = document.getElementById('eval-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Evaluating…';
+
+  try {
+    const formData = new FormData();
+    formData.append('term_id', termId);
+
+    if (isUpload) {
+      formData.append('audio', uploadedFile);
+    } else {
+      formData.append('audio', recordedBlob, 'recording.webm');
+    }
+
+    const res = await fetch('/eval/single', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.detail || 'Evaluation failed');
+
+    showResult(data);
+  } catch (e) {
+    toast('Eval error: ' + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Evaluate Pronunciation';
+    checkEvalReady();
+  }
+});
+
+/* ======= Show Result ======= */
+function showResult(data) {
+  document.getElementById('result-card').style.display = 'block';
+
+  const score = data.score;
+  const circle = document.getElementById('score-circle');
+  circle.className = 'score-circle';
+  if (score >= 80) circle.classList.add('score-green');
+  else if (score >= 60) circle.classList.add('score-yellow');
+  else circle.classList.add('score-red');
+
+  document.getElementById('score-num').textContent = score;
+  document.getElementById('result-term-name').textContent = data.term_name;
+
+  const badge = document.getElementById('pass-badge');
+  badge.textContent = data.passed ? '✓ PASS' : '✗ FAIL';
+  badge.className = 'pass-badge ' + (data.passed ? 'pass' : 'fail');
+
+  document.getElementById('confidence-pill').textContent = data.confidence;
+  document.getElementById('feedback-text').textContent = data.feedback;
+  document.getElementById('transcript-text').textContent = data.transcript || '(empty)';
+
+  const errContainer = document.getElementById('phoneme-errors');
+  errContainer.innerHTML = '';
+  const phonemeList = document.getElementById('phoneme-list');
+  if (data.phoneme_errors && data.phoneme_errors.length > 0) {
+    phonemeList.style.display = 'block';
+    data.phoneme_errors.forEach(err => {
+      const span = document.createElement('span');
+      span.className = 'phoneme-error';
+      span.textContent = err;
+      errContainer.appendChild(span);
+    });
+  } else {
+    phonemeList.style.display = 'none';
+  }
+
+  document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ======= Batch table ======= */
+function populateBatchTable() {
+  if (!allTerms.length) return;
+  const tbody = document.getElementById('terms-tbody');
+  tbody.innerHTML = '';
+  allTerms.forEach(t => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="check-cell"><input type="checkbox" class="term-check" value="${t.id}" checked /></td>
+      <td>${t.name}</td>
+      <td>${t.category}</td>
+      <td style="color:var(--muted)">${t.phonetic_guide}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('select-all-btn').addEventListener('click', () => {
+  document.querySelectorAll('.term-check').forEach(cb => cb.checked = true);
+});
+document.getElementById('deselect-all-btn').addEventListener('click', () => {
+  document.querySelectorAll('.term-check').forEach(cb => cb.checked = false);
+});
+
+/* Demo batch eval — generates synthetic scores since no audio is uploaded */
+document.getElementById('run-batch-btn').addEventListener('click', async () => {
+  const checked = [...document.querySelectorAll('.term-check:checked')].map(cb => cb.value);
+  if (!checked.length) { toast('Select at least one term.', true); return; }
+
+  const btn = document.getElementById('run-batch-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Running…';
+
+  // Simulate scores (demo mode — no audio)
+  const results = checked.map(id => {
+    const term = termsMap[id];
+    const score = Math.floor(55 + Math.random() * 45);
+    return {
+      term_name: term.name,
+      score,
+      passed: score >= 80,
+      phoneme_errors: score < 80 ? [term.mispronunciation_patterns[0]] : [],
+    };
+  });
+
+  await new Promise(r => setTimeout(r, 800)); // UX delay
+
+  const passRate = (results.filter(r => r.passed).length / results.length * 100).toFixed(1);
+  const avgScore = (results.reduce((s, r) => s + r.score, 0) / results.length).toFixed(1);
+
+  document.getElementById('batch-pass-rate').textContent = passRate + '%';
+  document.getElementById('batch-avg-score').textContent = avgScore;
+  document.getElementById('batch-total').textContent = results.length;
+
+  const tbody = document.getElementById('batch-results-tbody');
+  tbody.innerHTML = '';
+  results.sort((a, b) => a.score - b.score).forEach(r => {
+    const tr = document.createElement('tr');
+    const scoreCls = r.score >= 80 ? 'color:var(--green)' : r.score >= 60 ? 'color:var(--yellow)' : 'color:var(--red)';
+    tr.innerHTML = `
+      <td>${r.term_name}</td>
+      <td style="${scoreCls};font-weight:600">${r.score}</td>
+      <td><span class="pass-badge ${r.passed ? 'pass' : 'fail'}" style="font-size:11px;padding:2px 8px">${r.passed ? '✓ Pass' : '✗ Fail'}</span></td>
+      <td style="color:var(--muted);font-size:12px">${r.phoneme_errors[0] || '—'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('batch-results-card').style.display = 'block';
+  btn.disabled = false;
+  btn.textContent = 'Run Demo Batch Eval';
+});
+
+/* ======= History ======= */
+async function loadHistory() {
+  try {
+    const res = await fetch('/history');
+    const data = await res.json();
+    const tbody = document.getElementById('history-tbody');
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:24px;">No history yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    [...data].reverse().forEach(e => {
+      const tr = document.createElement('tr');
+      const dt = new Date(e.timestamp).toLocaleString();
+      const scoreCls = e.score >= 80 ? 'color:var(--green)' : e.score >= 60 ? 'color:var(--yellow)' : 'color:var(--red)';
+      tr.innerHTML = `
+        <td style="color:var(--muted);font-size:12px">${dt}</td>
+        <td>${e.term_name}</td>
+        <td style="${scoreCls};font-weight:600">${e.score}</td>
+        <td><span class="pass-badge ${e.passed ? 'pass' : 'fail'}" style="font-size:11px;padding:2px 8px">${e.passed ? '✓ Pass' : '✗ Fail'}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Chart
+    const buckets = { '0-19': 0, '20-39': 0, '40-59': 0, '60-79': 0, '80-100': 0 };
+    data.forEach(e => {
+      if (e.score < 20) buckets['0-19']++;
+      else if (e.score < 40) buckets['20-39']++;
+      else if (e.score < 60) buckets['40-59']++;
+      else if (e.score < 80) buckets['60-79']++;
+      else buckets['80-100']++;
+    });
+
+    const ctx = document.getElementById('score-chart').getContext('2d');
+    if (scoreChart) scoreChart.destroy();
+    scoreChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(buckets),
+        datasets: [{
+          label: 'Evaluations',
+          data: Object.values(buckets),
+          backgroundColor: ['#ef4444','#f59e0b','#f59e0b','#eab308','#22c55e'],
+          borderRadius: 6,
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#8892a4' }, grid: { color: '#2e3250' } },
+          y: { ticks: { color: '#8892a4', stepSize: 1 }, grid: { color: '#2e3250' } }
+        }
+      }
+    });
+
+  } catch (e) {
+    toast('Failed to load history: ' + e.message, true);
+  }
+}
+
+/* ======= Stats ======= */
+async function loadStats() {
+  try {
+    const res = await fetch('/stats');
+    const data = await res.json();
+    document.getElementById('stat-total').textContent = data.total_evals;
+    document.getElementById('stat-pass-rate').textContent = (data.overall_pass_rate * 100).toFixed(1) + '%';
+    document.getElementById('stat-avg-score').textContent = data.avg_score.toFixed(1);
+    document.getElementById('stat-terms').textContent = data.terms_evaluated;
+
+    const listEl = document.getElementById('hardest-list');
+    if (!data.hardest_terms || !data.hardest_terms.length) {
+      listEl.innerHTML = '<p style="color:var(--muted);font-size:13px">No data yet. Run some evals first.</p>';
+      return;
+    }
+    listEl.innerHTML = data.hardest_terms.map((t, i) => `
+      <div class="hardest-item">
+        <span class="rank">${i + 1}.</span>
+        <span class="hardest-name">${t}</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    toast('Failed to load stats: ' + e.message, true);
+  }
+}
+
+/* ======= Init ======= */
+loadTerms();
+</script>
+</body>
+</html>
